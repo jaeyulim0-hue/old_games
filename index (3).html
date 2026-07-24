@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>레트로 고전 게임 모음집</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Noto+Sans+KR:wght@400;700&display=swap');
+    
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      user-select: none;
+    }
+
+    .pixel-font {
+      font-family: 'Press Start 2P', monospace;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1e293b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #3b82f6;
+      border-radius: 4px;
+    }
+
+    /* Canvas styling */
+    canvas {
+      background-color: #000000;
+      box-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
+      border-radius: 8px;
+    }
+
+    /* 2048 Tile Colors */
+    .tile-2 { background-color: #eee4da; color: #776e65; }
+    .tile-4 { background-color: #ede0c8; color: #776e65; }
+    .tile-8 { background-color: #f2b179; color: #f9f6f2; }
+    .tile-16 { background-color: #f59563; color: #f9f6f2; }
+    .tile-32 { background-color: #f67c5f; color: #f9f6f2; }
+    .tile-64 { background-color: #f65e3b; color: #f9f6f2; }
+    .tile-128 { background-color: #edcf72; color: #f9f6f2; font-size: 1.5rem; }
+    .tile-256 { background-color: #edcc61; color: #f9f6f2; font-size: 1.5rem; }
+    .tile-512 { background-color: #edc850; color: #f9f6f2; font-size: 1.5rem; }
+    .tile-1024 { background-color: #edc53f; color: #f9f6f2; font-size: 1.25rem; }
+    .tile-2048 { background-color: #edc22e; color: #f9f6f2; font-size: 1.25rem; }
+
+    /* Minesweeper Tile */
+    .ms-tile {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      cursor: pointer;
+      user-select: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-4">
+
+  <!-- Header -->
+  <header class="text-center my-4">
+    <h1 class="text-3xl md:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 via-pink-500 to-purple-500 pixel-font mb-2">
+      RETRO ARCADE
+    </h1>
+    <p class="text-slate-400 text-sm">고전 추억의 게임 5종 모음집</p>
+  </header>
+
+  <!-- Game Selector Tabs -->
+  <nav class="flex flex-wrap justify-center gap-2 mb-6 max-w-4xl w-full">
+    <button onclick="switchGame('2048')" id="btn-2048" class="nav-btn px-4 py-2 rounded-lg font-bold bg-slate-800 hover:bg-slate-700 transition">2048</button>
+    <button onclick="switchGame('breakout')" id="btn-breakout" class="nav-btn px-4 py-2 rounded-lg font-bold bg-slate-800 hover:bg-slate-700 transition">블록 깨기</button>
+    <button onclick="switchGame('minesweeper')" id="btn-minesweeper" class="nav-btn px-4 py-2 rounded-lg font-bold bg-slate-800 hover:bg-slate-700 transition">지뢰찾기</button>
+    <button onclick="switchGame('dodge')" id="btn-dodge" class="nav-btn px-4 py-2 rounded-lg font-bold bg-slate-800 hover:bg-slate-700 transition">폭탄 피하기</button>
+    <button onclick="switchGame('tetris')" id="btn-tetris" class="nav-btn px-4 py-2 rounded-lg font-bold bg-slate-800 hover:bg-slate-700 transition">테트리스</button>
+  </nav>
+
+  <!-- Game Display Container -->
+  <main class="w-full max-w-2xl bg-slate-800/60 p-4 rounded-2xl border border-slate-700 backdrop-blur flex flex-col items-center justify-center min-h-[500px] relative">
+    
+    <!-- Score / Info Header -->
+    <div id="game-header" class="w-full flex justify-between items-center mb-4 px-4 text-sm md:text-base font-bold">
+      <div id="score-display">
+        점수: <span id="current-score" class="text-yellow-400">0</span> 
+        <span id="stage-display" class="ml-2 text-indigo-400 text-xs md:text-sm"></span>
+        <span id="lives-display" class="ml-2 text-red-400 text-xs md:text-sm"></span>
+      </div>
+      <div id="controls-hint" class="text-xs text-slate-400 hidden md:block">조작: 방향키 / WASD / 터치</div>
+      <button id="restart-btn" onclick="restartCurrentGame()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded text-xs transition">다시 시작</button>
+    </div>
+
+    <!-- Game Sections -->
+
+    <!-- 1. 2048 -->
+    <section id="game-2048" class="game-container hidden flex flex-col items-center">
+      <div id="grid-2048" class="grid grid-cols-4 gap-2 bg-slate-900 p-3 rounded-lg w-72 h-72 md:w-80 md:h-80">
+        <!-- 16 tiles generated dynamically -->
+      </div>
+    </section>
+
+    <!-- 2. Breakout -->
+    <section id="game-breakout" class="game-container hidden flex flex-col items-center">
+      <canvas id="canvas-breakout" width="360" height="420"></canvas>
+    </section>
+
+    <!-- 3. Minesweeper -->
+    <section id="game-minesweeper" class="game-container hidden flex flex-col items-center">
+      <div class="flex gap-2 mb-3">
+        <button onclick="setMinesweeperDifficulty('easy')" id="ms-diff-easy" class="px-3 py-1 text-xs rounded font-bold bg-indigo-600 text-white">쉬움(9x9)</button>
+        <button onclick="setMinesweeperDifficulty('medium')" id="ms-diff-medium" class="px-3 py-1 text-xs rounded font-bold bg-slate-700 hover:bg-slate-600">보통(12x12)</button>
+        <button onclick="setMinesweeperDifficulty('hard')" id="ms-diff-hard" class="px-3 py-1 text-xs rounded font-bold bg-slate-700 hover:bg-slate-600">어려움(15x15)</button>
+      </div>
+      <div class="flex gap-4 mb-2 text-xs text-slate-300">
+        <div>남은 지뢰: <span id="ms-mines" class="text-red-400">10</span></div>
+      </div>
+      <div id="grid-minesweeper" class="grid gap-1 bg-slate-900 p-2 rounded-lg">
+        <!-- grid populated dynamically -->
+      </div>
+    </section>
+
+    <!-- 4. Dodge (폭탄 피하기) -->
+    <section id="game-dodge" class="game-container hidden flex flex-col items-center">
+      <canvas id="canvas-dodge" width="360" height="420"></canvas>
+    </section>
+
+    <!-- 5. Tetris (NEXT 블록 미리보기 지원) -->
+    <section id="game-tetris" class="game-container hidden flex flex-col md:flex-row items-center justify-center gap-4">
+      <canvas id="canvas-tetris" width="240" height="400"></canvas>
+      <div class="flex flex-col items-center bg-slate-900/80 p-3 rounded-xl border border-slate-700 min-w-[100px]">
+        <span class="text-xs font-bold text-indigo-400 mb-2 pixel-font">NEXT</span>
+        <canvas id="canvas-tetris-next" width="80" height="80"></canvas>
+      </div>
+    </section>
+
+    <!-- Game Over / Victory Modal -->
+    <div id="game-over-modal" class="absolute inset-0 bg-black/85 flex flex-col items-center justify-center rounded-2xl hidden z-20">
+      <h2 id="modal-title" class="text-3xl font-extrabold text-red-500 mb-2 pixel-font">GAME OVER</h2>
+      <p id="final-score-text" class="text-slate-200 mb-6 font-bold">최종 점수: 0</p>
+      <button onclick="restartCurrentGame()" class="bg-gradient-to-r from-red-500 to-pink-500 px-6 py-2 rounded-full font-bold text-white hover:opacity-90 transition">
+        다시 도전하기
+      </button>
+    </div>
+  </main>
+
+  <!-- Touch Controls (Mobile / Click) -->
+  <div class="mt-4 flex flex-col items-center md:hidden">
+    <div class="flex justify-center gap-2 mb-2">
+      <button ontouchstart="handleTouchInput('Up', true, event)" ontouchend="handleTouchInput('Up', false, event)" onmousedown="handleTouchInput('Up', true, event)" onmouseup="handleTouchInput('Up', false, event)" onmouseleave="handleTouchInput('Up', false, event)" class="w-12 h-12 bg-slate-700 active:bg-slate-500 rounded-lg text-lg flex items-center justify-center">▲</button>
+    </div>
+    <div class="flex justify-center gap-4">
+      <button ontouchstart="handleTouchInput('Left', true, event)" ontouchend="handleTouchInput('Left', false, event)" onmousedown="handleTouchInput('Left', true, event)" onmouseup="handleTouchInput('Left', false, event)" onmouseleave="handleTouchInput('Left', false, event)" class="w-12 h-12 bg-slate-700 active:bg-slate-500 rounded-lg text-lg flex items-center justify-center">◄</button>
+      <button ontouchstart="handleTouchInput('Down', true, event)" ontouchend="handleTouchInput('Down', false, event)" onmousedown="handleTouchInput('Down', true, event)" onmouseup="handleTouchInput('Down', false, event)" onmouseleave="handleTouchInput('Down', false, event)" class="w-12 h-12 bg-slate-700 active:bg-slate-500 rounded-lg text-lg flex items-center justify-center">▼</button>
+      <button ontouchstart="handleTouchInput('Right', true, event)" ontouchend="handleTouchInput('Right', false, event)" onmousedown="handleTouchInput('Right', true, event)" onmouseup="handleTouchInput('Right', false, event)" onmouseleave="handleTouchInput('Right', false, event)" class="w-12 h-12 bg-slate-700 active:bg-slate-500 rounded-lg text-lg flex items-center justify-center">►</button>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="text-center text-slate-500 text-xs my-4">
+    Retro Game Collection &copy; 2026 - 모든 고전 게임을 하나의 플랫폼에서
+  </footer>
+
+  <script>
+    // --- Global State Management ---
+    let currentGame = '2048';
+    let score = 0;
+    let isGameOver = false;
+    const activeKeys = {};       // 키보드 전용 입력
+    const activeTouchKeys = {};  // 모바일 터치 버튼 전용 입력
+    let lastTouchTime = 0;
+
+    let tetrisTouchInterval = null;
+    let tetrisTouchTimeout = null;
+
+    function normalizeKey(key) {
+      if (key === 'ArrowUp' || key === 'w' || key === 'W') return 'Up';
+      if (key === 'ArrowDown' || key === 's' || key === 'S') return 'Down';
+      if (key === 'ArrowLeft' || key === 'a' || key === 'A') return 'Left';
+      if (key === 'ArrowRight' || key === 'd' || key === 'D') return 'Right';
+      return null;
+    }
+
+    function updateScore(val) {
+      score = val;
+      document.getElementById('current-score').innerText = score;
+    }
+
+    function triggerGameOver(isWin = false) {
+      isGameOver = true;
+      clearTetrisTouchTimers();
+      const modalTitle = document.getElementById('modal-title');
+      if (isWin) {
+        modalTitle.innerText = "STAGE CLEAR!";
+        modalTitle.className = "text-3xl font-extrabold text-green-400 mb-2 pixel-font";
+      } else {
+        modalTitle.innerText = "GAME OVER";
+        modalTitle.className = "text-3xl font-extrabold text-red-500 mb-2 pixel-font";
+      }
+      document.getElementById('final-score-text').innerText = `최종 점수: ${score}`;
+      document.getElementById('game-over-modal').classList.remove('hidden');
+    }
+
+    function hideGameOver() {
+      isGameOver = false;
+      document.getElementById('game-over-modal').classList.add('hidden');
+    }
+
+    function switchGame(gameName) {
+      stopAllGames();
+      
+      currentGame = gameName;
+      hideGameOver();
+      updateScore(0);
+      document.getElementById('stage-display').innerText = '';
+      document.getElementById('lives-display').innerText = '';
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('bg-indigo-600', 'text-white');
+        btn.classList.add('bg-slate-800');
+      });
+      document.getElementById(`btn-${gameName}`).classList.remove('bg-slate-800');
+      document.getElementById(`btn-${gameName}`).classList.add('bg-indigo-600', 'text-white');
+
+      document.querySelectorAll('.game-container').forEach(c => c.classList.add('hidden'));
+      document.getElementById(`game-${gameName}`).classList.remove('hidden');
+
+      for (let key in activeKeys) activeKeys[key] = false;
+      for (let key in activeTouchKeys) activeTouchKeys[key] = false;
+      clearTetrisTouchTimers();
+
+      switch(gameName) {
+        case '2048': init2048(); break;
+        case 'breakout': initBreakout(); break;
+        case 'minesweeper': initMinesweeper(); break;
+        case 'dodge': initDodge(); break;
+        case 'tetris': initTetris(); break;
+      }
+    }
+
+    function restartCurrentGame() {
+      switchGame(currentGame);
+    }
+
+    function stopAllGames() {
+      if (breakoutLoop) cancelAnimationFrame(breakoutLoop);
+      if (dodgeLoop) cancelAnimationFrame(dodgeLoop);
+      if (tetrisInterval) clearInterval(tetrisInterval);
+      if (tetrisAnimationLoop) cancelAnimationFrame(tetrisAnimationLoop);
+      clearTetrisTouchTimers();
+    }
+
+    function clearTetrisTouchTimers() {
+      if (tetrisTouchTimeout) { clearTimeout(tetrisTouchTimeout); tetrisTouchTimeout = null; }
+      if (tetrisTouchInterval) { clearInterval(tetrisTouchInterval); tetrisTouchInterval = null; }
+    }
+
+    function handleTouchInput(dir, isDown, e) {
+      if (e && e.cancelable) e.preventDefault();
+      
+      activeTouchKeys[dir] = isDown;
+      const now = Date.now();
+
+      if (isDown && currentGame === '2048') {
+        if (now - lastTouchTime > 150) {
+          handle2048Move(dir);
+          lastTouchTime = now;
+        }
+      }
+
+      if (currentGame === 'tetris') {
+        if (isDown) {
+          clearTetrisTouchTimers();
+          handleTetrisMove(dir);
+
+          if (dir !== 'Up') {
+            tetrisTouchTimeout = setTimeout(() => {
+              tetrisTouchInterval = setInterval(() => {
+                if (activeTouchKeys[dir] && currentGame === 'tetris' && !isGameOver) {
+                  handleTetrisMove(dir);
+                } else {
+                  clearTetrisTouchTimers();
+                }
+              }, 70);
+            }, 180);
+          }
+        } else {
+          clearTetrisTouchTimers();
+        }
+      }
+    }
+
+    // ==========================================
+    // GAME 1: 2048
+    // ==========================================
+    let grid2048 = [];
+
+    function init2048() {
+      grid2048 = Array(4).fill(null).map(() => Array(4).fill(0));
+      addTile2048();
+      addTile2048();
+      render2048();
+    }
+
+    function addTile2048() {
+      let empty = [];
+      for(let r=0; r<4; r++) {
+        for(let c=0; c<4; c++) {
+          if(grid2048[r][c] === 0) empty.push({r, c});
+        }
+      }
+      if(empty.length > 0) {
+        let {r, c} = empty[Math.floor(Math.random() * empty.length)];
+        grid2048[r][c] = Math.random() < 0.9 ? 2 : 4;
+      }
+    }
+
+    function render2048() {
+      const container = document.getElementById('grid-2048');
+      container.innerHTML = '';
+      for(let r=0; r<4; r++) {
+        for(let c=0; c<4; c++) {
+          const val = grid2048[r][c];
+          const div = document.createElement('div');
+          div.className = `flex items-center justify-center font-bold text-2xl rounded-md transition-all ${val > 0 ? 'tile-' + val : 'bg-slate-800'}`;
+          div.innerText = val > 0 ? val : '';
+          container.appendChild(div);
+        }
+      }
+    }
+
+    function slideRow(row) {
+      let arr = row.filter(val => val);
+      for(let i = 0; i < arr.length - 1; i++) {
+        if(arr[i] === arr[i+1]) {
+          arr[i] *= 2;
+          updateScore(score + arr[i]);
+          arr[i+1] = 0;
+        }
+      }
+      arr = arr.filter(val => val);
+      while(arr.length < 4) arr.push(0);
+      return arr;
+    }
+
+    function handle2048Move(dir) {
+      if (isGameOver || currentGame !== '2048') return;
+      let prev = JSON.stringify(grid2048);
+
+      if(dir === 'Left') {
+        for(let i=0; i<4; i++) grid2048[i] = slideRow(grid2048[i]);
+      } else if(dir === 'Right') {
+        for(let i=0; i<4; i++) grid2048[i] = slideRow(grid2048[i].reverse()).reverse();
+      } else if(dir === 'Up') {
+        for(let c=0; c<4; c++) {
+          let col = [grid2048[0][c], grid2048[1][c], grid2048[2][c], grid2048[3][c]];
+          col = slideRow(col);
+          for(let r=0; r<4; r++) grid2048[r][c] = col[r];
+        }
+      } else if(dir === 'Down') {
+        for(let c=0; c<4; c++) {
+          let col = [grid2048[0][c], grid2048[1][c], grid2048[2][c], grid2048[3][c]];
+          col = slideRow(col.reverse()).reverse();
+          for(let r=0; r<4; r++) grid2048[r][c] = col[r];
+        }
+      }
+
+      if(JSON.stringify(grid2048) !== prev) {
+        addTile2048();
+        render2048();
+        check2048GameOver();
+      }
+    }
+
+    function check2048GameOver() {
+      for(let r=0; r<4; r++) {
+        for(let c=0; c<4; c++) {
+          if(grid2048[r][c] === 0) return;
+          if(c < 3 && grid2048[r][c] === grid2048[r][c+1]) return;
+          if(r < 3 && grid2048[r][c] === grid2048[r+1][c]) return;
+        }
+      }
+      triggerGameOver();
+    }
+
+    // ==========================================
+    // GAME 2: BREAKOUT
+    // ==========================================
+    let breakoutCanvas, breakoutCtx, breakoutLoop;
+    let paddle, balls = [], bricks = [], items = [];
+    let breakoutStage = 1, breakoutLives = 3;
+    const CONSTANT_BALL_SPEED = 4.5;
+
+    function updateBreakoutLivesDisplay() {
+      let hearts = '';
+      for (let i = 0; i < breakoutLives; i++) hearts += '❤️ ';
+      document.getElementById('lives-display').innerText = hearts.trim();
+    }
+
+    function initBreakout() {
+      breakoutCanvas = document.getElementById('canvas-breakout');
+      breakoutCtx = breakoutCanvas.getContext('2d');
+      breakoutStage = 1;
+      breakoutLives = 3;
+      items = [];
+      updateBreakoutLivesDisplay();
+      setupBreakoutStage();
+      updateBreakout();
+    }
+
+    function createSingleBall(angleOffset = 0) {
+      let angle = -Math.PI / 4 + angleOffset;
+      return {
+        x: breakoutCanvas.width / 2,
+        y: breakoutCanvas.height - 30,
+        radius: 6,
+        dx: CONSTANT_BALL_SPEED * Math.cos(angle),
+        dy: -Math.abs(CONSTANT_BALL_SPEED * Math.sin(angle))
+      };
+    }
+
+    function normalizeBallSpeed(ball) {
+      let currentSpeed = Math.hypot(ball.dx, ball.dy);
+      if (currentSpeed > 0) {
+        ball.dx = (ball.dx / currentSpeed) * CONSTANT_BALL_SPEED;
+        ball.dy = (ball.dy / currentSpeed) * CONSTANT_BALL_SPEED;
+      }
+    }
+
+    function setupBreakoutStage() {
+      document.getElementById('stage-display').innerText = `Stage ${breakoutStage}`;
+      paddle = { x: breakoutCanvas.width/2 - 35, y: breakoutCanvas.height - 20, w: 70, h: 10 };
+      
+      balls = [createSingleBall()];
+      bricks = [];
+      items = [];
+
+      const rows = Math.min(3 + breakoutStage, 6);
+      const cols = 6;
+      const w = 50, h = 15, padding = 8, offsetTop = 30, offsetLeft = 12;
+      
+      for(let r=0; r<rows; r++) {
+        bricks[r] = [];
+        for(let c=0; c<cols; c++) {
+          bricks[r][c] = { x: c*(w+padding)+offsetLeft, y: r*(h+padding)+offsetTop, status: 1 };
+        }
+      }
+    }
+
+    function updateBreakout() {
+      if(isGameOver) return;
+      breakoutCtx.clearRect(0, 0, breakoutCanvas.width, breakoutCanvas.height);
+
+      if (activeKeys['Left'] || activeTouchKeys['Left']) paddle.x -= 6;
+      if (activeKeys['Right'] || activeTouchKeys['Right']) paddle.x += 6;
+
+      if(paddle.x < 0) paddle.x = 0;
+      if(paddle.x + paddle.w > breakoutCanvas.width) paddle.x = breakoutCanvas.width - paddle.w;
+
+      for (let i = balls.length - 1; i >= 0; i--) {
+        let ball = balls[i];
+        ball.x += ball.dx;
+        ball.y += ball.dy;
+
+        if(ball.x + ball.radius > breakoutCanvas.width || ball.x - ball.radius < 0) {
+          ball.dx *= -1;
+          normalizeBallSpeed(ball);
+        }
+        if(ball.y - ball.radius < 0) {
+          ball.dy *= -1;
+          normalizeBallSpeed(ball);
+        }
+
+        if(ball.y + ball.radius >= paddle.y && ball.x >= paddle.x && ball.x <= paddle.x + paddle.w) {
+          let hitPos = (ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2);
+          let maxAngle = Math.PI / 3;
+          let bounceAngle = hitPos * maxAngle;
+          
+          ball.dx = CONSTANT_BALL_SPEED * Math.sin(bounceAngle);
+          ball.dy = -CONSTANT_BALL_SPEED * Math.cos(bounceAngle);
+          normalizeBallSpeed(ball);
+        }
+
+        if(ball.y + ball.radius > breakoutCanvas.height) {
+          balls.splice(i, 1);
+        }
+      }
+
+      if (balls.length === 0) {
+        breakoutLives--;
+        updateBreakoutLivesDisplay();
+        if (breakoutLives <= 0) {
+          triggerGameOver(false);
+          return;
+        } else {
+          paddle.x = breakoutCanvas.width / 2 - paddle.w / 2;
+          balls = [createSingleBall()];
+        }
+      }
+
+      let remainingBricks = 0;
+      for(let r=0; r<bricks.length; r++) {
+        for(let c=0; c<bricks[r].length; c++) {
+          let b = bricks[r][c];
+          if(b.status === 1) {
+            remainingBricks++;
+            
+            for (let ball of balls) {
+              if(ball.x > b.x && ball.x < b.x + 50 && ball.y > b.y && ball.y < b.y + 15) {
+                ball.dy *= -1;
+                normalizeBallSpeed(ball);
+                b.status = 0;
+                updateScore(score + 10);
+
+                if(Math.random() < 0.3) {
+                  const types = ['expand', 'multi', 'score'];
+                  items.push({
+                    x: b.x + 25,
+                    y: b.y + 10,
+                    type: types[Math.floor(Math.random() * types.length)],
+                    dy: 2
+                  });
+                }
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      if(remainingBricks === 0) {
+        breakoutStage++;
+        setupBreakoutStage();
+      }
+
+      for(let i = items.length - 1; i >= 0; i--) {
+        let it = items[i];
+        it.y += it.dy;
+
+        breakoutCtx.fillStyle = it.type === 'expand' ? '#38bdf8' : 
+                               (it.type === 'multi' ? '#ec4899' : '#facc15');
+        breakoutCtx.beginPath();
+        breakoutCtx.arc(it.x, it.y, 8, 0, Math.PI * 2);
+        breakoutCtx.fill();
+
+        breakoutCtx.fillStyle = '#ffffff';
+        breakoutCtx.font = '10px Arial';
+        breakoutCtx.textAlign = 'center';
+        let label = it.type === 'expand' ? 'P' : (it.type === 'multi' ? 'M' : '+');
+        breakoutCtx.fillText(label, it.x, it.y + 3);
+
+        if(it.y + 8 >= paddle.y && it.x >= paddle.x && it.x <= paddle.x + paddle.w) {
+          if(it.type === 'expand') paddle.w = Math.min(paddle.w + 20, 120);
+          if(it.type === 'multi') {
+            let newBalls = [];
+            for (let b of balls) {
+              let ball1 = { x: b.x, y: b.y, radius: b.radius, dx: b.dx + 1.5, dy: b.dy };
+              let ball2 = { x: b.x, y: b.y, radius: b.radius, dx: b.dx - 1.5, dy: b.dy };
+              normalizeBallSpeed(ball1);
+              normalizeBallSpeed(ball2);
+              newBalls.push(ball1, ball2);
+            }
+            balls.push(...newBalls);
+          }
+          if(it.type === 'score') updateScore(score + 50);
+          items.splice(i, 1);
+        } else if(it.y > breakoutCanvas.height) {
+          items.splice(i, 1);
+        }
+      }
+
+      breakoutCtx.fillStyle = '#3b82f6';
+      breakoutCtx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+
+      breakoutCtx.fillStyle = '#ef4444';
+      for (let ball of balls) {
+        breakoutCtx.beginPath();
+        breakoutCtx.arc(ball.x, ball.y, ball.radius, 0, Math.PI*2);
+        breakoutCtx.fill();
+      }
+
+      const colors = ['#f87171', '#fb923c', '#facc15', '#4ade80', '#60a5fa', '#c084fc'];
+      for(let r=0; r<bricks.length; r++) {
+        for(let c=0; c<bricks[r].length; c++) {
+          if(bricks[r][c].status === 1) {
+            breakoutCtx.fillStyle = colors[r % colors.length];
+            breakoutCtx.fillRect(bricks[r][c].x, bricks[r][c].y, 50, 15);
+          }
+        }
+      }
+
+      breakoutLoop = requestAnimationFrame(updateBreakout);
+    }
+
+    // ==========================================
+    // GAME 3: MINESWEEPER
+    // ==========================================
+    let msGrid = [], msMines = 10, msRevealed = 0;
+    let msRows = 9, msCols = 9;
+
+    function setMinesweeperDifficulty(diff) {
+      document.querySelectorAll('#game-minesweeper button').forEach(b => {
+        b.className = "px-3 py-1 text-xs rounded font-bold bg-slate-700 hover:bg-slate-600";
+      });
+      document.getElementById(`ms-diff-${diff}`).className = "px-3 py-1 text-xs rounded font-bold bg-indigo-600 text-white";
+
+      if (diff === 'easy') { msRows = 9; msCols = 9; msMines = 10; }
+      else if (diff === 'medium') { msRows = 12; msCols = 12; msMines = 20; }
+      else if (diff === 'hard') { msRows = 15; msCols = 15; msMines = 35; }
+
+      initMinesweeper();
+    }
+
+    function initMinesweeper() {
+      const container = document.getElementById('grid-minesweeper');
+      container.innerHTML = '';
+      container.style.gridTemplateColumns = `repeat(${msCols}, minmax(0, 1fr))`;
+      
+      msGrid = [];
+      msRevealed = 0;
+      hideGameOver();
+      updateScore(0);
+      document.getElementById('ms-mines').innerText = msMines;
+
+      for(let r=0; r<msRows; r++) {
+        msGrid[r] = [];
+        for(let c=0; c<msCols; c++) {
+          msGrid[r][c] = { mine: false, revealed: false, flagged: false, count: 0 };
+        }
+      }
+
+      let planted = 0;
+      while(planted < msMines) {
+        let r = Math.floor(Math.random()*msRows);
+        let c = Math.floor(Math.random()*msCols);
+        if(!msGrid[r][c].mine) {
+          msGrid[r][c].mine = true;
+          planted++;
+        }
+      }
+
+      for(let r=0; r<msRows; r++) {
+        for(let c=0; c<msCols; c++) {
+          if(!msGrid[r][c].mine) {
+            let cnt = 0;
+            for(let dr=-1; dr<=1; dr++) {
+              for(let dc=-1; dc<=1; dc++) {
+                if(r+dr>=0 && r+dr<msRows && c+dc>=0 && c+dc<msCols && msGrid[r+dr][c+dc].mine) cnt++;
+              }
+            }
+            msGrid[r][c].count = cnt;
+          }
+        }
+      }
+
+      const tileSize = msCols > 12 ? 'w-5 h-5 text-xs' : (msCols > 9 ? 'w-6 h-6 text-xs' : 'w-8 h-8 text-sm');
+
+      for(let r=0; r<msRows; r++) {
+        for(let c=0; c<msCols; c++) {
+          const btn = document.createElement('div');
+          btn.id = `ms-${r}-${c}`;
+          btn.className = `ms-tile ${tileSize} bg-slate-700 hover:bg-slate-600 rounded text-center border border-slate-600`;
+          btn.onclick = () => revealMinesweeper(r, c);
+          btn.oncontextmenu = (e) => { e.preventDefault(); flagMinesweeper(r, c); };
+          container.appendChild(btn);
+        }
+      }
+    }
+
+    function revealMinesweeper(r, c) {
+      if(isGameOver || msGrid[r][c].revealed || msGrid[r][c].flagged) return;
+
+      msGrid[r][c].revealed = true;
+      const el = document.getElementById(`ms-${r}-${c}`);
+      el.classList.remove('bg-slate-700', 'hover:bg-slate-600');
+      el.classList.add('bg-slate-900');
+
+      if(msGrid[r][c].mine) {
+        el.innerText = '💣';
+        el.classList.add('bg-red-600');
+        triggerGameOver(false);
+        return;
+      }
+
+      msRevealed++;
+      updateScore(msRevealed * 10);
+
+      if(msGrid[r][c].count > 0) {
+        el.innerText = msGrid[r][c].count;
+        const colors = ['', 'text-blue-400', 'text-green-400', 'text-red-400', 'text-purple-400'];
+        el.classList.add(colors[msGrid[r][c].count] || 'text-yellow-400');
+      } else {
+        for(let dr=-1; dr<=1; dr++) {
+          for(let dc=-1; dc<=1; dc++) {
+            if(r+dr>=0 && r+dr<msRows && c+dc>=0 && c+dc<msCols) revealMinesweeper(r+dr, c+dc);
+          }
+        }
+      }
+
+      if(msRevealed === (msRows * msCols) - msMines) {
+        triggerGameOver(true);
+      }
+    }
+
+    function flagMinesweeper(r, c) {
+      if(isGameOver || msGrid[r][c].revealed) return;
+      msGrid[r][c].flagged = !msGrid[r][c].flagged;
+      const el = document.getElementById(`ms-${r}-${c}`);
+      el.innerText = msGrid[r][c].flagged ? '🚩' : '';
+    }
+
+    // ==========================================
+    // GAME 4: DODGE
+    // ==========================================
+    let dodgeCanvas, dodgeCtx, dodgeLoop;
+    let playerDodge, dodgeBombs = [], dodgeItems = [];
+    let isShieldActive = false;
+    let shieldEndTime = 0;
+    const SHIELD_DURATION = 5000;
+
+    function initDodge() {
+      dodgeCanvas = document.getElementById('canvas-dodge');
+      dodgeCtx = dodgeCanvas.getContext('2d');
+
+      playerDodge = { 
+        x: dodgeCanvas.width/2 - 10, 
+        y: dodgeCanvas.height - 30, 
+        w: 20, 
+        h: 20,
+        speed: 6.5
+      };
+      dodgeBombs = [];
+      dodgeItems = [];
+      isShieldActive = false;
+      shieldEndTime = 0;
+      updateDodge();
+    }
+
+    function updateDodge() {
+      if(isGameOver) return;
+      dodgeCtx.clearRect(0, 0, dodgeCanvas.width, dodgeCanvas.height);
+
+      const now = Date.now();
+
+      if (isShieldActive) {
+        if (now >= shieldEndTime) {
+          isShieldActive = false;
+        }
+      }
+
+      if (activeKeys['Left'] || activeTouchKeys['Left']) {
+        playerDodge.x = Math.max(0, playerDodge.x - playerDodge.speed);
+      }
+      if (activeKeys['Right'] || activeTouchKeys['Right']) {
+        playerDodge.x = Math.min(dodgeCanvas.width - playerDodge.w, playerDodge.x + playerDodge.speed);
+      }
+
+      if(Math.random() < 0.08) {
+        dodgeBombs.push({ x: Math.random() * (dodgeCanvas.width - 15), y: 0, r: 8, speed: 2 + Math.random() * 4 });
+      }
+
+      if(Math.random() < 0.008) {
+        const types = ['shield', 'clear', 'star'];
+        dodgeItems.push({
+          x: Math.random() * (dodgeCanvas.width - 15),
+          y: 0,
+          r: 10,
+          type: types[Math.floor(Math.random() * types.length)],
+          speed: 2
+        });
+      }
+
+      let remainingShieldTime = Math.max(0, shieldEndTime - now);
+      let isNearingEnd = remainingShieldTime > 0 && remainingShieldTime < 1500;
+      let shouldShowBorder = isShieldActive;
+
+      if (isNearingEnd) {
+        shouldShowBorder = Math.floor(now / 120) % 2 === 0;
+      }
+
+      dodgeCtx.fillStyle = isShieldActive ? '#a855f7' : '#38bdf8';
+      dodgeCtx.fillRect(playerDodge.x, playerDodge.y, playerDodge.w, playerDodge.h);
+
+      if(isShieldActive) {
+        if (shouldShowBorder) {
+          dodgeCtx.strokeStyle = isNearingEnd ? '#f43f5e' : '#c084fc';
+          dodgeCtx.lineWidth = 3;
+          dodgeCtx.strokeRect(playerDodge.x-4, playerDodge.y-4, playerDodge.w+8, playerDodge.h+8);
+        }
+
+        let progress = remainingShieldTime / SHIELD_DURATION;
+        let barWidth = playerDodge.w + 12;
+        let barHeight = 4;
+        let barX = playerDodge.x - 6;
+        let barY = playerDodge.y - 12;
+
+        dodgeCtx.fillStyle = 'rgba(0,0,0,0.6)';
+        dodgeCtx.fillRect(barX, barY, barWidth, barHeight);
+
+        dodgeCtx.fillStyle = isNearingEnd ? '#ef4444' : '#38bdf8';
+        dodgeCtx.fillRect(barX, barY, barWidth * progress, barHeight);
+      }
+
+      for(let i=dodgeItems.length-1; i>=0; i--) {
+        let it = dodgeItems[i];
+        it.y += it.speed;
+
+        dodgeCtx.fillStyle = it.type === 'shield' ? '#38bdf8' : (it.type === 'clear' ? '#ef4444' : '#facc15');
+        dodgeCtx.beginPath();
+        dodgeCtx.arc(it.x, it.y, it.r, 0, Math.PI*2);
+        dodgeCtx.fill();
+
+        dodgeCtx.fillStyle = '#ffffff';
+        dodgeCtx.font = '10px Arial';
+        dodgeCtx.textAlign = 'center';
+        dodgeCtx.fillText(it.type === 'shield' ? 'S' : (it.type === 'clear' ? 'B' : '★'), it.x, it.y + 3);
+
+        if(Math.hypot(it.x - (playerDodge.x + 10), it.y - (playerDodge.y + 10)) < it.r + 10) {
+          if(it.type === 'shield') {
+            isShieldActive = true;
+            shieldEndTime = Date.now() + SHIELD_DURATION;
+          } else if(it.type === 'clear') {
+            dodgeBombs = [];
+            updateScore(score + 30);
+          } else if(it.type === 'star') {
+            updateScore(score + 50);
+          }
+          dodgeItems.splice(i, 1);
+        } else if(it.y > dodgeCanvas.height) {
+          dodgeItems.splice(i, 1);
+        }
+      }
+
+      for(let i=0; i<dodgeBombs.length; i++) {
+        let b = dodgeBombs[i];
+        b.y += b.speed;
+
+        dodgeCtx.fillStyle = '#f43f5e';
+        dodgeCtx.beginPath();
+        dodgeCtx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+        dodgeCtx.fill();
+
+        if(b.y + b.r >= playerDodge.y && b.x >= playerDodge.x - b.r && b.x <= playerDodge.x + playerDodge.w + b.r) {
+          if(isShieldActive) {
+            dodgeBombs.splice(i, 1);
+            i--;
+            continue;
+          } else {
+            triggerGameOver();
+            return;
+          }
+        }
+
+        if(b.y > dodgeCanvas.height) {
+          dodgeBombs.splice(i, 1);
+          i--;
+          updateScore(score + 1);
+        }
+      }
+
+      dodgeLoop = requestAnimationFrame(updateDodge);
+    }
+
+    // ==========================================
+    // GAME 5: TETRIS (NEXT 블록 미리보기 기능 추가)
+    // ==========================================
+    let tetrisCanvas, tetrisCtx, tetrisNextCanvas, tetrisNextCtx;
+    let tetrisInterval, tetrisAnimationLoop;
+    const TETRIS_ROWS = 20, TETRIS_COLS = 12, BLOCK_SIZE = 20;
+    let tetrisBoard, currentPiece, nextPiece;
+
+    const PIECES = [
+      { shape: [[1,1,1,1]], color: '#38bdf8' }, // I (cyan)
+      { shape: [[1,1],[1,1]], color: '#facc15' }, // O (yellow)
+      { shape: [[0,1,0],[1,1,1]], color: '#a855f7' }, // T (purple)
+      { shape: [[1,0,0],[1,1,1]], color: '#f97316' }, // L (orange)
+      { shape: [[0,0,1],[1,1,1]], color: '#3b82f6' }, // J (blue)
+      { shape: [[0,1,1],[1,0,0]], color: '#4ade80' }, // S (green)
+      { shape: [[1,1,0],[0,1,1]], color: '#ef4444' }  // Z (red)
+    ];
+
+    function getRandomTetrisPiece() {
+      const p = PIECES[Math.floor(Math.random() * PIECES.length)];
+      return {
+        shape: p.shape.map(row => [...row]),
+        color: p.color,
+        x: Math.floor(TETRIS_COLS/2) - Math.floor(p.shape[0].length/2),
+        y: 0
+      };
+    }
+
+    function initTetris() {
+      tetrisCanvas = document.getElementById('canvas-tetris');
+      tetrisCtx = tetrisCanvas.getContext('2d');
+      tetrisNextCanvas = document.getElementById('canvas-tetris-next');
+      tetrisNextCtx = tetrisNextCanvas.getContext('2d');
+
+      tetrisBoard = Array(TETRIS_ROWS).fill(null).map(() => Array(TETRIS_COLS).fill(0));
+      
+      nextPiece = getRandomTetrisPiece();
+      spawnTetrisPiece();
+
+      if(tetrisInterval) clearInterval(tetrisInterval);
+      tetrisInterval = setInterval(updateTetris, 600);
+      
+      function renderLoop() {
+        if(!isGameOver && currentGame === 'tetris') {
+          drawTetris();
+          tetrisAnimationLoop = requestAnimationFrame(renderLoop);
+        }
+      }
+      renderLoop();
+    }
+
+    function spawnTetrisPiece() {
+      currentPiece = nextPiece;
+      nextPiece = getRandomTetrisPiece();
+      drawTetrisNext();
+
+      if(collideTetris()) triggerGameOver();
+    }
+
+    function collideTetris() {
+      for(let r=0; r<currentPiece.shape.length; r++) {
+        for(let c=0; c<currentPiece.shape[r].length; c++) {
+          if(currentPiece.shape[r][c]) {
+            let newX = currentPiece.x + c;
+            let newY = currentPiece.y + r;
+            if(newX < 0 || newX >= TETRIS_COLS || newY >= TETRIS_ROWS || (newY >= 0 && tetrisBoard[newY][newX])) {
+              return true;
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    function updateTetris() {
+      if(isGameOver) return;
+      currentPiece.y++;
+      if(collideTetris()) {
+        currentPiece.y--;
+        mergeTetris();
+        clearTetrisLines();
+        spawnTetrisPiece();
+      }
+    }
+
+    function mergeTetris() {
+      for(let r=0; r<currentPiece.shape.length; r++) {
+        for(let c=0; c<currentPiece.shape[r].length; c++) {
+          if(currentPiece.shape[r][c]) {
+            tetrisBoard[currentPiece.y + r][currentPiece.x + c] = currentPiece.color;
+          }
+        }
+      }
+    }
+
+    function clearTetrisLines() {
+      for(let r = TETRIS_ROWS - 1; r >= 0; r--) {
+        if(tetrisBoard[r].every(val => val !== 0)) {
+          tetrisBoard.splice(r, 1);
+          tetrisBoard.unshift(Array(TETRIS_COLS).fill(0));
+          updateScore(score + 100);
+          r++;
+        }
+      }
+    }
+
+    function drawTetrisNext() {
+      tetrisNextCtx.clearRect(0, 0, tetrisNextCanvas.width, tetrisNextCanvas.height);
+      if (!nextPiece) return;
+
+      const miniSize = 16;
+      const offsetX = (tetrisNextCanvas.width - nextPiece.shape[0].length * miniSize) / 2;
+      const offsetY = (tetrisNextCanvas.height - nextPiece.shape.length * miniSize) / 2;
+
+      tetrisNextCtx.fillStyle = nextPiece.color;
+      for(let r=0; r<nextPiece.shape.length; r++) {
+        for(let c=0; c<nextPiece.shape[r].length; c++) {
+          if(nextPiece.shape[r][c]) {
+            tetrisNextCtx.fillRect(offsetX + c*miniSize, offsetY + r*miniSize, miniSize-1, miniSize-1);
+          }
+        }
+      }
+    }
+
+    function drawTetris() {
+      tetrisCtx.clearRect(0, 0, tetrisCanvas.width, tetrisCanvas.height);
+
+      for(let r=0; r<TETRIS_ROWS; r++) {
+        for(let c=0; c<TETRIS_COLS; c++) {
+          if(tetrisBoard[r][c]) {
+            tetrisCtx.fillStyle = tetrisBoard[r][c];
+            tetrisCtx.fillRect(c*BLOCK_SIZE, r*BLOCK_SIZE, BLOCK_SIZE-1, BLOCK_SIZE-1);
+          }
+        }
+      }
+
+      if(currentPiece) {
+        tetrisCtx.fillStyle = currentPiece.color;
+        for(let r=0; r<currentPiece.shape.length; r++) {
+          for(let c=0; c<currentPiece.shape[r].length; c++) {
+            if(currentPiece.shape[r][c]) {
+              tetrisCtx.fillRect((currentPiece.x + c)*BLOCK_SIZE, (currentPiece.y + r)*BLOCK_SIZE, BLOCK_SIZE-1, BLOCK_SIZE-1);
+            }
+          }
+        }
+      }
+    }
+
+    function handleTetrisMove(dir) {
+      if(isGameOver || currentGame !== 'tetris') return;
+      if(dir === 'Left') {
+        currentPiece.x--;
+        if(collideTetris()) currentPiece.x++;
+      } else if(dir === 'Right') {
+        currentPiece.x++;
+        if(collideTetris()) currentPiece.x--;
+      } else if(dir === 'Down') {
+        updateTetris();
+      } else if(dir === 'Up') {
+        const rotated = currentPiece.shape[0].map((_, i) => currentPiece.shape.map(row => row[i]).reverse());
+        const prevShape = currentPiece.shape;
+        currentPiece.shape = rotated;
+        if(collideTetris()) currentPiece.shape = prevShape;
+      }
+    }
+
+    // ==========================================
+    // Keyboard Event Listener
+    // ==========================================
+    window.addEventListener('keydown', (e) => {
+      const dir = normalizeKey(e.key);
+      if (!dir) return;
+
+      if(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].indexOf(e.key) > -1) {
+          e.preventDefault();
+      }
+      
+      activeKeys[dir] = true;
+
+      if (currentGame === '2048') handle2048Move(dir);
+      if (currentGame === 'tetris') handleTetrisMove(dir);
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const dir = normalizeKey(e.key);
+      if (!dir) return;
+      activeKeys[dir] = false;
+    });
+
+    window.onload = () => {
+      switchGame('2048');
+    };
+  </script>
+</body>
+</html>
